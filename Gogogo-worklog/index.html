@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#01101A">
+<title>Gogogo 工作記錄</title>
+<style>
+  :root {
+    --bg: #01101A;
+    --bg-2: #0A2A35;
+    --primary: #4AB897;
+    --accent: #6DE3EA;
+    --muted: #D9D9D9;
+    --text: #FFFFFF;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100vh;
+    font-family: 'Inter', 'Noto Sans TC', 'Microsoft JhengHei', 'PingFang TC', sans-serif;
+    font-size: 20px;
+    line-height: 1.5;
+    color: var(--text);
+    background:
+      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(74, 184, 151, 0.22), transparent 70%),
+      var(--bg);
+    background-attachment: fixed;
+  }
+  .wrap {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 28px 16px calc(40px + env(safe-area-inset-bottom));
+  }
+  h1 {
+    margin: 0 0 4px;
+    font-size: 32px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+  }
+  .today {
+    margin: 0 0 20px;
+    color: var(--muted);
+    font-size: 18px;
+  }
+
+  /* 輸入區 */
+  .add-row { display: flex; gap: 10px; }
+  .add-row input { flex: 1; min-width: 0; }
+  input[type="text"] {
+    width: 100%;
+    font: inherit;
+    font-size: 22px;
+    padding: 14px 16px;
+    color: var(--text);
+    background: var(--bg-2);
+    border: 2px solid rgba(217, 217, 217, 0.25);
+    border-radius: var(--radius);
+    outline: none;
+    transition: border-color 200ms ease;
+  }
+  input[type="text"]::placeholder { color: rgba(217, 217, 217, 0.6); }
+  input[type="text"]:focus { border-color: var(--accent); }
+
+  button {
+    font: inherit;
+    cursor: pointer;
+    border-radius: var(--radius);
+    transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease, opacity 200ms ease;
+  }
+  .btn-primary {
+    padding: 14px 20px;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--bg);
+    background: var(--primary);
+    border: none;
+    white-space: nowrap;
+  }
+  .btn-primary:hover { background: #5fcaa8; }
+  .btn-primary:active { opacity: 0.85; }
+
+  .hint {
+    margin: 8px 2px 0;
+    font-size: 15px;
+    color: rgba(217, 217, 217, 0.75);
+  }
+
+  .copy-btn {
+    width: 100%;
+    margin: 20px 0 8px;
+    padding: 16px;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--accent);
+    background: transparent;
+    border: 2px solid var(--accent);
+  }
+  .copy-btn:hover { background: rgba(109, 227, 234, 0.1); }
+  .copy-btn.done { color: var(--bg); background: var(--accent); }
+
+  /* 記錄列表 */
+  .day-label {
+    margin: 24px 2px 10px;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li.entry {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 14px 14px 16px;
+    margin-bottom: 10px;
+    background: var(--bg-2);
+    border-radius: var(--radius);
+    border-left: 4px solid var(--primary);
+  }
+  .time {
+    flex: none;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+  .text {
+    flex: 1;
+    min-width: 0;
+    font-size: 22px;
+    word-break: break-word;
+  }
+  .entry input[type="text"] { padding: 8px 12px; font-size: 20px; }
+  .actions { flex: none; display: flex; gap: 6px; }
+  .actions button {
+    min-width: 56px;
+    min-height: 44px;
+    padding: 6px 10px;
+    font-size: 16px;
+    color: var(--muted);
+    background: transparent;
+    border: 1px solid rgba(217, 217, 217, 0.35);
+  }
+  .actions button:hover { color: var(--text); border-color: var(--muted); }
+  .actions .del:hover { color: #ff9b9b; border-color: #ff9b9b; }
+
+  .empty {
+    margin-top: 32px;
+    text-align: center;
+    color: rgba(217, 217, 217, 0.7);
+    font-size: 18px;
+  }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(24px + env(safe-area-inset-bottom));
+    transform: translateX(-50%) translateY(20px);
+    padding: 12px 20px;
+    font-size: 18px;
+    color: var(--bg);
+    background: var(--accent);
+    border-radius: var(--radius);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 250ms ease, transform 250ms ease;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 480px) {
+    body { font-size: 18px; }
+    h1 { font-size: 28px; }
+    li.entry { flex-wrap: wrap; }
+    .text { flex-basis: calc(100% - 90px); }
+    .actions { width: 100%; justify-content: flex-end; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Gogogo 工作記錄</h1>
+  <p class="today" id="today"></p>
+
+  <div class="add-row">
+    <input type="text" id="newText" placeholder="這小時做了什麼？" autocomplete="off" enterkeyhint="done" autofocus>
+    <button class="btn-primary" id="addBtn" type="button">記下</button>
+  </div>
+  <p class="hint">打完按 Enter 就記下，會自動加上現在時間。</p>
+
+  <button class="copy-btn" id="copyBtn" type="button">複製今天全部記錄</button>
+
+  <div id="list"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  var STORAGE_KEY = 'gogogo-worklog-v1';
+  var entries = load();
+  var editingId = null;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var newText = $('newText');
+  var listEl = $('list');
+
+  function load() {
+    try {
+      var data = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      return Array.isArray(data) ? data : [];
+    } catch (e) {
+      return [];
+    }
+  }
+  function save() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+  }
+
+  function pad(n) { return n < 10 ? '0' + n : String(n); }
+  function timeStr(ts) {
+    var d = new Date(ts);
+    return pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  function dayKey(ts) {
+    var d = new Date(ts);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  var WEEK = ['日', '一', '二', '三', '四', '五', '六'];
+  function dayLabel(ts) {
+    var d = new Date(ts);
+    var label = d.getFullYear() + '/' + pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + '（' + WEEK[d.getDay()] + '）';
+    return dayKey(ts) === dayKey(Date.now()) ? '今天 ' + label : label;
+  }
+
+  // 中文輸入法選字時按的 Enter 不算送出
+  function isRealEnter(e) {
+    return e.key === 'Enter' && !e.isComposing && e.keyCode !== 229;
+  }
+
+  function addEntry() {
+    var text = newText.value.trim();
+    if (!text) { newText.focus(); return; }
+    entries.push({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), ts: Date.now(), text: text });
+    save();
+    newText.value = '';
+    render();
+    newText.focus();
+  }
+
+  function render() {
+    $('today').textContent = dayLabel(Date.now());
+    listEl.innerHTML = '';
+
+    if (entries.length === 0) {
+      var empty = document.createElement('p');
+      empty.className = 'empty';
+      empty.textContent = '還沒有記錄，從上面輸入第一筆吧。';
+      listEl.appendChild(empty);
+      return;
+    }
+
+    var sorted = entries.slice().sort(function (a, b) { return b.ts - a.ts; }); // 最新在上
+    var currentDay = null, ul = null;
+
+    sorted.forEach(function (item) {
+      var key = dayKey(item.ts);
+      if (key !== currentDay) {
+        currentDay = key;
+        var label = document.createElement('div');
+        label.className = 'day-label';
+        label.textContent = dayLabel(item.ts);
+        listEl.appendChild(label);
+        ul = document.createElement('ul');
+        listEl.appendChild(ul);
+      }
+
+      var li = document.createElement('li');
+      li.className = 'entry';
+
+      var time = document.createElement('span');
+      time.className = 'time';
+      time.textContent = timeStr(item.ts);
+      li.appendChild(time);
+
+      var actions = document.createElement('div');
+      actions.className = 'actions';
+
+      if (editingId === item.id) {
+        var input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'text';
+        input.value = item.text;
+        input.setAttribute('enterkeyhint', 'done');
+        input.addEventListener('keydown', function (e) {
+          if (isRealEnter(e)) { e.preventDefault(); saveEdit(item.id, input.value); }
+          else if (e.key === 'Escape') { editingId = null; render(); }
+        });
+        li.appendChild(input);
+
+        actions.appendChild(makeBtn('存檔', '', function () { saveEdit(item.id, input.value); }));
+        actions.appendChild(makeBtn('取消', '', function () { editingId = null; render(); }));
+        li.appendChild(actions);
+        ul.appendChild(li);
+        setTimeout(function () {
+          input.focus();
+          input.setSelectionRange(input.value.length, input.value.length);
+        }, 0);
+        return;
+      }
+
+      var text = document.createElement('span');
+      text.className = 'text';
+      text.textContent = item.text;
+      li.appendChild(text);
+
+      actions.appendChild(makeBtn('修改', 'edit', function () { editingId = item.id; render(); }));
+      actions.appendChild(makeBtn('刪除', 'del', function () { removeEntry(item.id); }));
+      li.appendChild(actions);
+      ul.appendChild(li);
+    });
+  }
+
+  function makeBtn(label, cls, onClick) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    if (cls) b.className = cls;
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  function saveEdit(id, value) {
+    var text = value.trim();
+    if (!text) { showToast('內容不能是空白'); return; }
+    entries.forEach(function (e) { if (e.id === id) e.text = text; });
+    save();
+    editingId = null;
+    render();
+    showToast('已修改');
+  }
+
+  function removeEntry(id) {
+    var item = entries.filter(function (e) { return e.id === id; })[0];
+    if (!item) return;
+    if (!confirm('確定刪除這筆？\n\n' + timeStr(item.ts) + ' ' + item.text)) return;
+    entries = entries.filter(function (e) { return e.id !== id; });
+    if (editingId === id) editingId = null;
+    save();
+    render();
+  }
+
+  function copyToday() {
+    var today = dayKey(Date.now());
+    var lines = entries
+      .filter(function (e) { return dayKey(e.ts) === today; })
+      .sort(function (a, b) { return a.ts - b.ts; }) // 複製時照時間先後
+      .map(function (e) { return timeStr(e.ts) + ' ' + e.text; });
+
+    if (lines.length === 0) { showToast('今天還沒有記錄'); return; }
+    var text = lines.join('\n');
+
+    var done = function () {
+      var btn = $('copyBtn');
+      btn.classList.add('done');
+      btn.textContent = '已複製 ' + lines.length + ' 筆';
+      setTimeout(function () {
+        btn.classList.remove('done');
+        btn.textContent = '複製今天全部記錄';
+      }, 1800);
+    };
+
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text) ? done() : showToast('複製失敗，請手動選取'); });
+    } else {
+      fallbackCopy(text) ? done() : showToast('複製失敗，請手動選取');
+    }
+  }
+
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  var toastTimer = null;
+  function showToast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 1800);
+  }
+
+  newText.addEventListener('keydown', function (e) {
+    if (isRealEnter(e)) { e.preventDefault(); addEntry(); }
+  });
+  $('addBtn').addEventListener('click', addEntry);
+  $('copyBtn').addEventListener('click', copyToday);
+
+  // 跨日或回到分頁時更新「今天」
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && editingId === null) render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
