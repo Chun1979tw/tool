@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - master
   workflow_dispatch:
 
 permissions:
@@ -28,11 +27,19 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund --legacy-peer-deps
+      # 組裝碼錶（stopwatch_2026 需要先 build 才能開）
+      - name: Build stopwatch_2026
+        working-directory: stopwatch_2026
+        run: |
+          npm install --no-audit --no-fund --legacy-peer-deps
+          npm run build
 
-      - name: Build application
-        run: npm run build
+      # 把整個 tool 放進網站資料夾，碼錶改用組裝好的版本
+      - name: Assemble site
+        run: |
+          mkdir -p _site
+          rsync -a --exclude='.git' --exclude='.github' --exclude='_site' --exclude='stopwatch_2026' ./ _site/
+          cp -r stopwatch_2026/dist _site/stopwatch_2026
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -40,7 +47,7 @@ jobs:
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
         with:
-          path: ./dist
+          path: ./_site
 
   deploy:
     environment:
