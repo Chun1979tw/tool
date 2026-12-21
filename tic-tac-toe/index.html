@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>井字遊戲</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    background: #1a1f3c;
+    font-family: "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    color: #f1f5f9;
+  }
+  h1 {
+    margin: 0;
+    font-size: 2rem;
+    letter-spacing: 2px;
+  }
+  #status {
+    font-size: 1.2rem;
+    min-height: 1.5em;
+  }
+  #board {
+    display: grid;
+    grid-template-columns: repeat(3, 100px);
+    grid-template-rows: repeat(3, 100px);
+    gap: 8px;
+    background: #334155;
+    padding: 8px;
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+  }
+  .cell {
+    background: #1e293b;
+    border: none;
+    border-radius: 8px;
+    font-size: 3rem;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #f1f5f9;
+    transition: background 0.15s ease;
+  }
+  .cell:hover:not(:disabled) {
+    background: #334155;
+  }
+  .cell:disabled {
+    cursor: default;
+  }
+  .cell.x { color: #38bdf8; }
+  .cell.o { color: #fb7185; }
+  .cell.win {
+    background: #16a34a;
+    color: #fff;
+  }
+  #controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 16px;
+  }
+  #controls label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  #controls select {
+    padding: 6px 10px;
+    font-size: 1rem;
+    border: none;
+    border-radius: 8px;
+    background: #334155;
+    color: #f1f5f9;
+    cursor: pointer;
+  }
+  #controls label[hidden] {
+    display: none;
+  }
+  #reset {
+    padding: 10px 24px;
+    font-size: 1rem;
+    border: none;
+    border-radius: 8px;
+    background: #38bdf8;
+    color: #0f172a;
+    font-weight: bold;
+    cursor: pointer;
+    transition: transform 0.1s ease;
+  }
+  #reset:hover {
+    transform: translateY(-2px);
+  }
+  #reset:active {
+    transform: translateY(0);
+  }
+</style>
+</head>
+<body>
+
+<h1>井字遊戲</h1>
+<div id="controls">
+  <label>模式：
+    <select id="mode">
+      <option value="ai" selected>對電腦</option>
+      <option value="pvp">雙人</option>
+    </select>
+  </label>
+  <label id="difficultyLabel">難度：
+    <select id="difficulty">
+      <option value="easy">簡單</option>
+      <option value="normal" selected>普通</option>
+      <option value="hard">困難</option>
+    </select>
+  </label>
+</div>
+<div id="status">輪到你（X）</div>
+<div id="board"></div>
+<button id="reset">重新開始</button>
+
+<script>
+  const boardEl = document.getElementById('board');
+  const statusEl = document.getElementById('status');
+  const resetBtn = document.getElementById('reset');
+  const modeEl = document.getElementById('mode');
+  const difficultyEl = document.getElementById('difficulty');
+  const difficultyLabel = document.getElementById('difficultyLabel');
+
+  const WIN_LINES = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+
+  const HUMAN = 'X';
+  const AI = 'O';
+  const AI_DELAY = 400;
+  const NORMAL_MISTAKE_RATE = 0.3;
+
+  let board = Array(9).fill(null);
+  let current = 'X';
+  let gameOver = false;
+  let aiThinking = false;
+  let aiTimer = null;
+
+  function isAiMode() {
+    return modeEl.value === 'ai';
+  }
+
+  function checkWinner(b = board) {
+    for (const line of WIN_LINES) {
+      const [a,c1,c2] = line;
+      if (b[a] && b[a] === b[c1] && b[a] === b[c2]) {
+        return { winner: b[a], line };
+      }
+    }
+    if (b.every(cell => cell !== null)) {
+      return { winner: 'draw', line: [] };
+    }
+    return null;
+  }
+
+  function emptyCells(b) {
+    return b.reduce((acc, v, i) => (v === null ? [...acc, i] : acc), []);
+  }
+
+  function randomMove(b) {
+    const cells = emptyCells(b);
+    return cells[Math.floor(Math.random() * cells.length)];
+  }
+
+  // 找出 player 下一步就能連成一線的格子
+  function findWinningMove(b, player) {
+    for (const i of emptyCells(b)) {
+      const next = b.slice();
+      next[i] = player;
+      if (checkWinner(next)?.winner === player) return i;
+    }
+    return null;
+  }
+
+  // Minimax：AI 取最高分、玩家取最低分；depth 讓 AI 偏好較快獲勝、較慢落敗
+  function minimax(b, player, depth) {
+    const result = checkWinner(b);
+    if (result) {
+      if (result.winner === AI) return 10 - depth;
+      if (result.winner === HUMAN) return depth - 10;
+      return 0;
+    }
+    const scores = emptyCells(b).map(i => {
+      const next = b.slice();
+      next[i] = player;
+      return minimax(next, player === AI ? HUMAN : AI, depth + 1);
+    });
+    return player === AI ? Math.max(...scores) : Math.min(...scores);
+  }
+
+  function bestMove(b) {
+    let best = -Infinity;
+    let moves = [];
+    for (const i of emptyCells(b)) {
+      const next = b.slice();
+      next[i] = AI;
+      const score = minimax(next, HUMAN, 1);
+      if (score > best) {
+        best = score;
+        moves = [i];
+      } else if (score === best) {
+        moves.push(i);
+      }
+    }
+    // 分數相同時隨機挑一個，避免每局都下一樣的棋
+    return moves[Math.floor(Math.random() * moves.length)];
+  }
+
+  function chooseAiMove(b, difficulty) {
+    if (difficulty === 'easy') return randomMove(b);
+    if (difficulty === 'hard') return bestMove(b);
+    if (Math.random() < NORMAL_MISTAKE_RATE) return randomMove(b);
+    const win = findWinningMove(b, AI);
+    if (win !== null) return win;
+    const block = findWinningMove(b, HUMAN);
+    if (block !== null) return block;
+    return randomMove(b);
+  }
+
+  function turnText() {
+    if (!isAiMode()) return `輪到 ${current}`;
+    return current === HUMAN ? '輪到你（X）' : '電腦思考中…';
+  }
+
+  function resultText(winner) {
+    if (winner === 'draw') return '平手！';
+    if (!isAiMode()) return `${winner} 獲勝！`;
+    return winner === HUMAN ? '你贏了！' : '電腦獲勝';
+  }
+
+  function render() {
+    boardEl.innerHTML = '';
+    board.forEach((value, i) => {
+      const btn = document.createElement('button');
+      btn.className = 'cell' + (value ? ' ' + value.toLowerCase() : '');
+      btn.textContent = value || '';
+      btn.disabled = !!value || gameOver || aiThinking;
+      btn.addEventListener('click', () => handleClick(i));
+      boardEl.appendChild(btn);
+    });
+  }
+
+  function handleClick(i) {
+    if (aiThinking) return;
+    placeMove(i);
+  }
+
+  function placeMove(i) {
+    if (board[i] || gameOver) return;
+    board[i] = current;
+
+    const result = checkWinner();
+    if (result) {
+      gameOver = true;
+      render();
+      statusEl.textContent = resultText(result.winner);
+      result.line.forEach(idx => {
+        boardEl.children[idx].classList.add('win');
+      });
+      return;
+    }
+
+    current = current === 'X' ? 'O' : 'X';
+    statusEl.textContent = turnText();
+
+    if (isAiMode() && current === AI) {
+      aiThinking = true;
+      render();
+      aiTimer = setTimeout(() => {
+        aiThinking = false;
+        aiTimer = null;
+        placeMove(chooseAiMove(board, difficultyEl.value));
+      }, AI_DELAY);
+      return;
+    }
+    render();
+  }
+
+  function reset() {
+    clearTimeout(aiTimer);
+    aiTimer = null;
+    aiThinking = false;
+    board = Array(9).fill(null);
+    current = 'X';
+    gameOver = false;
+    difficultyLabel.hidden = !isAiMode();
+    statusEl.textContent = turnText();
+    render();
+  }
+
+  resetBtn.addEventListener('click', reset);
+  modeEl.addEventListener('change', reset);
+  difficultyEl.addEventListener('change', reset);
+  reset();
+</script>
+
+</body>
+</html>
