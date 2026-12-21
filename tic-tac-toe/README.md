@@ -2,7 +2,7 @@
 
 用單一 HTML 檔做成的井字遊戲，可以對電腦玩，也可以兩個人輪流下。
 
-**▶ 線上試玩：https://chun1979tw.github.io/tic-tac-toe/**
+**▶ 線上試玩：https://chun1979tw.github.io/tool/tic-tac-toe/**
 
 ## 功能
 
@@ -24,10 +24,10 @@
 
 ## 在自己電腦執行
 
-不需要安裝任何東西。下載或 clone 這個 repo，直接用瀏覽器打開 `index.html` 就能玩：
+不需要安裝任何東西。下載或 clone tool 這個 repo，直接用瀏覽器打開 `tic-tac-toe/index.html` 就能玩：
 
 ```bash
-git clone https://github.com/Chun1979tw/tic-tac-toe.git
+git clone https://github.com/Chun1979tw/tool.git
 ```
 
 ## 技術
